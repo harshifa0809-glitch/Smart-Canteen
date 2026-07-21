@@ -1,42 +1,126 @@
-import { useEffect, useState } from "react";
-import { getMenu, placeOrder } from "./api";
-export default function App() {
-  const [items, setItems] = useState([]);
-  const [message, setMessage] = useState("");
-  useEffect(() => {
-    getMenu().then((data) => setItems(data.items || []));
-  }, []);
-  async function orderItem(item) {
-    const result = await placeOrder({
-      studentName: "Demo Student",
-      items: [{ ...item, quantity: 1 }],
-    });
-    if (result.pickupToken) {
-      setMessage(`Order placed. Pickup token: ${result.pickupToken}`);
-    } else {
-      setMessage(result.message || "Order failed");
-    }
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
+
+import { Toaster } from "react-hot-toast";
+
+import { AuthProvider, useAuth } from "./context/AuthContext";
+
+// 1. Import all your pages
+
+import Login from "./pages/Login";
+
+import Register from "./pages/Register";
+
+import Menu from "./pages/Menu";
+
+import Cart from "./pages/Cart";
+
+import MyOrders from "./pages/MyOrders";
+
+import StaffDashboard from "./pages/StaffDashboard";
+
+import StaffMenuManagement from "./pages/StaffMenuManagement"; // <-- NEW IMPORT
+
+import "./index.css";
+
+// Protected Route Component (Keeps students out of staff pages)
+
+const ProtectedRoute = ({ children, requireStaff }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) return <div className="loading">Loading...</div>;
+
+  if (!user) return <Navigate to="/" replace />;
+
+  if (requireStaff && user.role !== "staff" && user.role !== "admin") {
+    return <Navigate to="/menu" replace />;
   }
+
+  return children;
+};
+
+function App() {
   return (
-    <main style={{ padding: 24, fontFamily: "Arial" }}>
-      <h1>Smart Canteen</h1>
-      <p>{message}</p>
-      {items.map((item) => (
-        <section
-          key={item.itemId}
-          style={{
-            border: "1px solid #ddd",
-            padding: 16,
-            marginBottom: 12,
-            borderRadius: 8,
+    <AuthProvider>
+      <Router>
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+
+            style: { background: "#363636", color: "#fff" },
+
+            success: {
+              duration: 3000,
+              iconTheme: { primary: "#2ecc71", secondary: "#fff" },
+            },
+
+            error: {
+              duration: 4000,
+              iconTheme: { primary: "#e74c3c", secondary: "#fff" },
+            },
           }}
-        >
-          <h3>{item.name}</h3>
-          <p>Price: Rs. {item.price}</p>
-          <p>Stock: {item.stock}</p>
-          <button onClick={() => orderItem(item)}>Order</button>
-        </section>
-      ))}
-    </main>
+        />
+        <Routes>
+          {/* Public Routes */}
+          <Route path="/" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+
+          {/* Student Routes */}
+          <Route
+            path="/menu"
+            element={
+              <ProtectedRoute>
+                <Menu />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cart"
+            element={
+              <ProtectedRoute>
+                <Cart />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-orders"
+            element={
+              <ProtectedRoute>
+                <MyOrders />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Staff Routes */}
+          <Route
+            path="/staff"
+            element={
+              <ProtectedRoute requireStaff>
+                <StaffDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 👇 THIS IS YOUR NEW ROUTE  */}
+          <Route
+            path="/staff-menu"
+            element={
+              <ProtectedRoute requireStaff>
+                <StaffMenuManagement />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 👆 END OF NEW ROUTE 👆 */}
+        </Routes>
+      </Router>
+    </AuthProvider>
   );
 }
+
+export default App;
