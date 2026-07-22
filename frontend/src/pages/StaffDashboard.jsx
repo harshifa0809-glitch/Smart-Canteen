@@ -1,55 +1,70 @@
 import { getAllOrders, updateOrderStatus, cancelOrder } from "../api";
 import { useEffect, useState } from "react";
-
 import { useNavigate } from "react-router-dom";
-
 import toast from "react-hot-toast";
+import "./StaffDashboard.css";
+import "./ToastStyles.css"; // Ensure this path matches your project structure
 
 export default function StaffDashboard() {
   const [orders, setOrders] = useState([]);
-
   const [filter, setFilter] = useState("all");
-
   const navigate = useNavigate();
 
   useEffect(() => {
     loadOrders();
-
     const interval = setInterval(loadOrders, 5000); // Auto-refresh every 5 seconds
-
     return () => clearInterval(interval);
   }, []);
 
   const loadOrders = async () => {
     const data = await getAllOrders();
-
     setOrders(data.orders || []);
   };
+
   const handleCancelOrder = async (orderId) => {
     const reason = window.prompt("Enter reason for cancelling this order:");
-
     if (reason) {
       const res = await cancelOrder(orderId, reason, "staff");
-
       if (res.message) {
-        toast.success(`Order cancelled! Reason: ${reason}`);
-
+        toast.success(
+          <div className="toast-success">
+            <span className="toast-icon">✓</span>
+            <span className="toast-message">Order cancelled! Reason: {reason}</span>
+          </div>,
+          { duration: 4000, position: 'top-right', className: 'toast-container' }
+        );
         loadOrders();
       } else {
-        toast.error(res.message || "Failed to cancel");
+        toast.error(
+          <div className="toast-error">
+            <span className="toast-icon">✕</span>
+            <span className="toast-message">{res.message || "Failed to cancel"}</span>
+          </div>,
+          { duration: 5000, position: 'top-right', className: 'toast-container' }
+        );
       }
     }
   };
 
   const handleStatusUpdate = async (orderId, newStatus) => {
     const result = await updateOrderStatus(orderId, newStatus);
-
     if (result.message) {
-      toast.success(`Order updated to ${newStatus}! ✓`);
-
-      loadOrders(); // Refresh the list
+      toast.success(
+        <div className="toast-success">
+          <span className="toast-icon">✓</span>
+          <span className="toast-message">Order updated to {newStatus}! 🎉</span>
+        </div>,
+        { duration: 4000, position: 'top-right', className: 'toast-container' }
+      );
+      loadOrders();
     } else {
-      toast.error("Failed to update status");
+      toast.error(
+        <div className="toast-error">
+          <span className="toast-icon">✕</span>
+          <span className="toast-message">Failed to update status</span>
+        </div>,
+        { duration: 5000, position: 'top-right', className: 'toast-container' }
+      );
     }
   };
 
@@ -60,8 +75,13 @@ export default function StaffDashboard() {
 
   return (
     <div className="staff-page">
+      <div className="staff-background-pattern"></div>
+      
       <nav className="navbar staff-navbar">
-        <div className="nav-brand">👨‍ Staff Dashboard</div>
+        <div className="nav-brand">
+          <span className="brand-icon">👨‍🍳</span>
+          <span>Staff Dashboard</span>
+        </div>
         <div className="nav-links">
           <button onClick={() => navigate("/staff-menu")} className="nav-btn">
             Manage Menu
@@ -80,9 +100,12 @@ export default function StaffDashboard() {
 
       <div className="staff-container">
         <div className="staff-header">
-          <h1>Order Management</h1>
+          <div className="header-text">
+            <h1 className="page-title">Order Management 📦</h1>
+            <p className="page-subtitle">Track and update student orders in real-time</p>
+          </div>
           <div className="filter-buttons">
-            {["all", "Pending", "Preparing", "Ready", "Completed"].map(
+            {["all", "Pending", "Preparing", "Ready", "Completed", "Cancelled"].map(
               (status) => (
                 <button
                   key={status}
@@ -91,53 +114,64 @@ export default function StaffDashboard() {
                 >
                   {status === "all" ? "All Orders" : status}
                 </button>
-              ),
+              )
             )}
           </div>
         </div>
 
         <div className="orders-grid">
           {filteredOrders.length === 0 ? (
-            <div className="no-orders">
-              <p>📭 No orders found</p>
+            <div className="empty-state">
+              <div className="empty-icon">📭</div>
+              <h3>No orders found</h3>
+              <p>There are no orders matching the current filter.</p>
             </div>
           ) : (
             filteredOrders.map((order) => (
-              <div key={order.orderId} className="staff-order-card">
+              <div key={order.orderId} className={`staff-order-card status-${order.status.toLowerCase()}`}>
                 <div className="staff-order-header">
-                  <div className="order-token">{order.pickupToken}</div>
-                  <div
-                    className={`status-badge status-${order.status.toLowerCase()}`}
-                  >
+                  <div className="order-token">
+                    <span className="token-label">Token</span>
+                    <span className="token-value">{order.pickupToken}</span>
+                  </div>
+                  <div className={`status-badge status-${order.status.toLowerCase()}`}>
                     {order.status}
                   </div>
                 </div>
+                
                 <div className="staff-order-body">
-                  <p>
-                    <strong>Student:</strong> {order.studentName} (PRN:{" "}
-                    {order.PRN || "N/A"})
-                  </p>
-                  <p>
-                    <strong>Items:</strong>
-                  </p>
-                  <ul>
-                    {order.items.map((item, idx) => (
-                      <li key={idx}>
-                        {item.quantity}x {item.name}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="order-total">Total: ₹{order.totalAmount}</p>
+                  <div className="order-info-row">
+                    <span className="info-label">Student:</span>
+                    <span className="info-value">
+                      {order.studentName} <span className="prn-tag">(PRN: {order.PRN || "N/A"})</span>
+                    </span>
+                  </div>
+                  
+                  <div className="order-items-section">
+                    <span className="info-label">Items:</span>
+                    <ul className="order-items-list">
+                      {order.items.map((item, idx) => (
+                        <li key={idx}>
+                          <span className="item-qty">{item.quantity}x</span>
+                          <span className="item-name">{item.name}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  
+                  <div className="order-total-row">
+                    <span className="total-label">Total Amount</span>
+                    <span className="total-value">₹{order.totalAmount}</span>
+                  </div>
                 </div>
+
                 <div className="staff-order-actions">
                   {order.status === "Pending" && (
                     <button
-                      onClick={() =>
-                        handleStatusUpdate(order.orderId, "Preparing")
-                      }
+                      onClick={() => handleStatusUpdate(order.orderId, "Preparing")}
                       className="btn-action btn-preparing"
                     >
-                      Start Preparing 👨‍🍳
+                      👨‍🍳 Start Preparing
                     </button>
                   )}
 
@@ -146,48 +180,36 @@ export default function StaffDashboard() {
                       onClick={() => handleStatusUpdate(order.orderId, "Ready")}
                       className="btn-action btn-ready"
                     >
-                      Mark Ready ✅
+                      ✅ Mark Ready
                     </button>
                   )}
 
                   {order.status === "Ready" && (
                     <button
-                      onClick={() =>
-                        handleStatusUpdate(order.orderId, "Completed")
-                      }
+                      onClick={() => handleStatusUpdate(order.orderId, "Completed")}
                       className="btn-action btn-complete"
                     >
-                      Complete Order 🎉
+                      🎉 Complete Order
                     </button>
                   )}
 
                   {order.status === "Completed" && (
-                    <div className="completed-badge">✓ Completed</div>
+                    <div className="completed-badge">✓ Order Completed</div>
                   )}
-                  {order.status !== "Completed" &&
-                    order.status !== "Cancelled" && (
-                      <button
-                        onClick={() => handleCancelOrder(order.orderId)}
-                        className="btn-action"
-                        style={{ background: "#e74c3c", color: "white" }}
-                      >
-                        Cancel Order ❌
-                      </button>
-                    )}
 
                   {order.status === "Cancelled" && order.cancellationReason && (
-                    <div
-                      style={{
-                        background: "#e74c3c",
-                        color: "white",
-                        padding: "10px",
-                        borderRadius: "8px",
-                        fontSize: "0.9rem",
-                      }}
-                    >
-                      <strong>Cancelled by {order.cancelledBy}:</strong>{" "}
-                      {order.cancellationReason}
+                    <div className="cancelled-info">
+                      <strong>Cancelled by {order.cancelledBy}:</strong> {order.cancellationReason}
                     </div>
+                  )}
+
+                  {order.status !== "Completed" && order.status !== "Cancelled" && (
+                    <button
+                      onClick={() => handleCancelOrder(order.orderId)}
+                      className="btn-action btn-cancel"
+                    >
+                      ❌ Cancel Order
+                    </button>
                   )}
                 </div>
               </div>
